@@ -28,6 +28,23 @@ from app.schemas.performance import (
 
 
 # TODO: Fully AI generated
+def _get_account_beginning_balance(
+    db: Session,
+    account: Account,
+    month_start: datetime,
+) -> Decimal:
+    transaction_total = db.exec(
+        select(func.coalesce(func.sum(AccountTransaction.amount), 0)).where(
+            AccountTransaction.account_id == account.id,
+            AccountTransaction.date >= account.beginning_balance_date,
+            AccountTransaction.date < month_start,
+        )
+    ).one()
+
+    return account.beginning_balance + Decimal(str(transaction_total))
+
+
+# TODO: Fully AI generated
 def to_feet(value: float, unit: SizeUnit) -> Decimal:
     value = Decimal(str(value))
 
@@ -414,6 +431,7 @@ def _get_account_snapshots(
 
     account_data = defaultdict(
         lambda: {
+            "beginning_balance": Decimal("0.00"),
             "collections": Decimal("0.00"),
             "deductions": Decimal("0.00"),
             "transfer_in": Decimal("0.00"),
@@ -424,7 +442,10 @@ def _get_account_snapshots(
 
     # For every account, initialize the dict's ending balance to prepare it for collections and deductions.
     for account in accounts:
-        account_data[account.id]["ending_balance"] = account.beginning_balance
+        account_data[account.id]["beginning_balance"] = (
+            _get_account_beginning_balance(db, account, month_start)
+        )
+        account_data[account.id]["ending_balance"] = account_data[account.id]["beginning_balance"]
 
     accounts_by_id = {account.id: account for account in accounts}
     for transaction in transactions:
@@ -455,29 +476,28 @@ def _get_account_snapshots(
             data["deductions"] += abs(transaction.amount)
 
         # Transfer In
-        if transaction.source_type in (
-            TransactionSource.TRANSFER_SOURCE
-        ):
+        if transaction.source_type in (TransactionSource.TRANSFER_SOURCE):
             data = account_data[account.id]
             data["transfer_in"] += abs(transaction.amount)
 
         # Transfer Out
-        if transaction.source_type in (
-            TransactionSource.TRANSFER_DESTINATION
-        ):
+        if transaction.source_type in (TransactionSource.TRANSFER_DESTINATION):
             data = account_data[account.id]
             data["transfer_out"] += transaction.amount
 
     return [
         PerAccountCollections(
             account_name=account.name,
+            beginning_balance=account_data[account.id]["beginning_balance"],
             collections=account_data[account.id]["collections"],
             deductions=account_data[account.id]["deductions"],
             transfer_in=account_data[account.id]["transfer_in"],
             transfer_out=account_data[account.id]["transfer_out"],
             ending_balance=account_data[account.id]["ending_balance"]
             + account_data[account.id]["collections"]
-            - account_data[account.id]["deductions"],
+            + account_data[account.id]["transfer_in"]
+            - account_data[account.id]["deductions"]
+            - account_data[account.id]["transfer_out"]
         )
         for account in accounts
     ]

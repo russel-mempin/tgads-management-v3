@@ -190,6 +190,16 @@ const router = createRouter({
           }
         },
         {
+          path: 'daily-performance',
+          component: () => import('@/views/DailyPerformance.vue'),
+          meta: {
+            title: 'Daily Performance',
+            breadcrumb: 'Daily Performance',
+            breadcrumbParent: { label: 'Daily Performance', to: 'daily-performance' },
+            subtitle: 'View daily performance data.'
+          }
+        },
+        {
           path: 'manage-services',
           component: () => import('@/views/manage_services/ManageServices.vue'),
           meta: {

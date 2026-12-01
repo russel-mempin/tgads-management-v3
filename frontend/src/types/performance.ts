@@ -30,6 +30,7 @@ export interface JobOrderSales {
 
 export interface PerAccountCollections {
     account_name: string
+    beginning_balance: string
     collections: string
     deductions: string
     transfer_in: string

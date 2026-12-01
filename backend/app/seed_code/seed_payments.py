@@ -69,6 +69,7 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                 amount = parse_currency(row.get("total_amount", ""))
                 jo_number_raw = row.get("jo_number", "").strip()
                 is_misc_sale = (row.get("is_misc_sale") or "").strip().upper() == "TRUE"
+                is_cancelled = (row.get("is_cancelled") or "").strip().upper() == "TRUE"
                 receipt_issued = Receipts(row["receipt_issued"])
 
                 job_order = None
@@ -124,6 +125,7 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                         job_order_id=job_order.id,
                         job_order=job_order,
                         account_name_snapshot=account.name,
+                        is_cancelled=is_cancelled,
                     )
                     session.add(payment)
                     session.flush()

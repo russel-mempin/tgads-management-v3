@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useReferenceStore } from '@/stores/reference'
 import { useRouter } from 'vue-router'
 import { loginBackend } from '@/api/users'
 
 const auth = useAuthStore()
+const referenceStore = useReferenceStore()
 const router = useRouter()
 const toast = useToast()
 
@@ -15,8 +17,19 @@ const showPassword = ref(false)
 const login = async () => {
     try {
         const data = await loginBackend(username.value, password.value)
-        auth.login(data.access_token, data.first_name, data.last_name, data.role, data.is_superAdmin)
-        router.push('/dashboard')
+
+        auth.login(
+            data.access_token,
+            data.first_name,
+            data.last_name,
+            data.role,
+            data.is_superAdmin
+        )
+
+        // Initialize reference data after authentication
+        await referenceStore.initialize()
+
+        await router.push('/dashboard')
     } catch (error: any) {
         console.error(error.response?.data || error)
         toast.add({

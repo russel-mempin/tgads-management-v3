@@ -55,6 +55,7 @@ const allItems = computed<NavItem[]>(() => [
   { to: '/transactions', label: 'Transactions', icon: 'i-lucide-badge-dollar-sign', category: 'Finance', ownerOnly: true },
   { to: '/transfers', label: 'Transfers', icon: 'i-lucide-arrow-left-right', category: authStore.isOwner ? 'Finance' : 'Operations', },
   { to: '/monthly-performance', label: 'Monthly Performance', icon: 'i-lucide-chart-no-axes-combined', category: 'Reports', ownerOnly: true },
+  { to: '/daily-performance', label: 'Daily Performance', icon: 'i-lucide-file-chart-column-increasing', category: 'Reports' },
   // { to: '/deposits', label: 'Deposits', icon: 'i-lucide-landmark', category: 'Finance', adminOnly: true },
   { 
     to: '/manage-services', 

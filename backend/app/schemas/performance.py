@@ -36,6 +36,7 @@ class JobOrderSales(SQLModel):
 
 class PerAccountCollections(SQLModel):
     account_name: str
+    beginning_balance: Decimal
     collections: Decimal
     deductions: Decimal
     transfer_in: Decimal

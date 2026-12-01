@@ -260,6 +260,16 @@ const salesColumns: TableColumn<JobOrderSales>[] = [
             <div v-for="account in data.snapshots_of_accounts" class="flex-1 border border-default rounded-md">
                 <p class="border-b border-default p-4 bg-elevated rounded-t-md">{{ account.account_name }}</p>
                 <div class="px-4 py-2 flex items-center justify-between border-b border-default">
+                    <p class="text-xs font-semibold uppercase text-muted">Beginning Balance</p>
+                    <p class="text-lg font-semibold" :class="{
+                        'text-green-600': Number(account.beginning_balance) !== 0,
+                        'text-default': Number(account.beginning_balance) === 0,
+                        'text-red-600': Number(account.beginning_balance) < 0
+                    }">
+                        {{ formatCurrency(Number(account.beginning_balance)) }}
+                    </p>
+                </div>
+                <div class="px-4 py-2 flex items-center justify-between border-b border-default">
                     <p class="text-xs font-semibold uppercase text-muted">Collections</p>
                     <p class="text-lg font-semibold" :class="{
                         'text-green-600': Number(account.collections) !== 0,

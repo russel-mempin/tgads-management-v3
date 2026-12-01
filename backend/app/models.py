@@ -472,7 +472,7 @@ class JobItem(JobItemBase, table=True):
         return self.remaining_on_hand == 0
 
 
-# ====================== PAYMENTS =========================
+# ====================== GOTO PAYMENTS =========================
 class PaymentBase(SQLModel):
     date_received: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
@@ -488,6 +488,8 @@ class Payment(PaymentBase, table=True):
     __tablename__ = "payments"  # type: ignore
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     account_name_snapshot: str
+    is_cancelled: bool = Field(default=False)
+
     job_order_id: uuid.UUID = Field(
         sa_column=Column(
             ForeignKey("job_orders.id"), nullable=False
