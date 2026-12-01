@@ -44,8 +44,7 @@ class PerAccountCollections(SQLModel):
     ending_balance: Decimal
 
 
-class MonthlyPerformanceBase(SQLModel):
-    month: int
+class PerformanceBase(SQLModel):
     collected: Decimal # Sum of collections for the month. (Money on account)
     expenses: Decimal # Sum of expenses for the month
     net: Decimal # Collected - expenses
@@ -53,7 +52,11 @@ class MonthlyPerformanceBase(SQLModel):
     receivables: Decimal # Total of receivables until the end of the month
 
 
-class MonthlyPerformance(MonthlyPerformanceBase):
+class MonthlyPerformanceList(PerformanceBase):
+    month: int
+
+
+class MonthlyPerformance(MonthlyPerformanceList):
     snapshots_of_accounts: list[PerAccountCollections]# Snapshots of all accounts at the end of the month
     collected_list: list[TransactionPublic]
     customer_performances: list[CustomerPerformance] # Top customers for the month based on sales
@@ -61,3 +64,12 @@ class MonthlyPerformance(MonthlyPerformanceBase):
     job_order_sales: list[JobOrderSales] # List of job orders for the month with their payment data
     miscellaneous_sales_list: list[MiscSalePublic] # List of miscellaneous sales for the month
     expenses_list: list[ExpensePublic] # List of expenses for the month
+
+
+class DailyPerformance(PerformanceBase):
+    date: datetime
+    snapshots_of_accounts: list[PerAccountCollections]# Snapshots of all accounts at the end of the day
+    collected_list: list[TransactionPublic]
+    job_order_sales: list[JobOrderSales] # List of job orders for the day with their payment data
+    miscellaneous_sales_list: list[MiscSalePublic] # List of miscellaneous sales for the day
+    expenses_list: list[ExpensePublic] # List of expenses for the day

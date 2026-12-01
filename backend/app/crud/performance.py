@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal
 
 from sqlalchemy import case, func
@@ -19,15 +19,16 @@ from app.models import (
 )
 from app.schemas.performance import (
     CustomerPerformance,
+    DailyPerformance,
     JobOrderSales,
     MonthlyPerformance,
-    MonthlyPerformanceBase,
+    MonthlyPerformanceList,
     PerAccountCollections,
     ServicePerformance,
 )
 
 
-# TODO: Fully AI generated
+# Uses SUM to get the beginning balance of the selected account by the transaction date
 def _get_account_beginning_balance(
     db: Session,
     account: Account,
@@ -42,6 +43,96 @@ def _get_account_beginning_balance(
     ).one()
 
     return account.beginning_balance + Decimal(str(transaction_total))
+
+
+def _get_account_snapshots(
+    db: Session, month_start: datetime, next_month: datetime
+) -> list[PerAccountCollections]:
+    # Get all accounts
+    # Get all transactions of the month
+    # Somehow filter collections and collections
+    # Return all data per account
+    # Also include transfers data
+    accounts = db.exec(select(Account)).all()
+
+    transactions = db.exec(
+        select(AccountTransaction).where(
+            AccountTransaction.date >= month_start, AccountTransaction.date < next_month
+        )
+    ).all()
+
+    account_data = defaultdict(
+        lambda: {
+            "beginning_balance": Decimal("0.00"),
+            "collections": Decimal("0.00"),
+            "deductions": Decimal("0.00"),
+            "transfer_in": Decimal("0.00"),
+            "transfer_out": Decimal("0.00"),
+            "ending_balance": Decimal("0.00"),
+        }
+    )
+
+    # For every account, initialize the dict's ending balance to prepare it for collections and deductions.
+    for account in accounts:
+        account_data[account.id]["beginning_balance"] = (
+            _get_account_beginning_balance(db, account, month_start)
+        )
+        account_data[account.id]["ending_balance"] = account_data[account.id]["beginning_balance"]
+
+    accounts_by_id = {account.id: account for account in accounts}
+    for transaction in transactions:
+        # Get the account id in the transaction and match it with the accounts_by_id
+        account = accounts_by_id.get(transaction.account_id)
+        # Skip conditions
+        if account is None:
+            continue
+
+        if transaction.date < account.beginning_balance_date:
+            continue
+
+        # Collections
+        if transaction.source_type in (
+            TransactionSource.PAYMENT,
+            TransactionSource.BANK_INTEREST,
+            TransactionSource.MISC_SALE,
+        ):
+            data = account_data[account.id]
+            data["collections"] += transaction.amount
+
+        # Deductions
+        if transaction.source_type in (
+            TransactionSource.EXPENSE,
+            TransactionSource.REFUND,
+        ):
+            data = account_data[account.id]
+            data["deductions"] += abs(transaction.amount)
+
+        # Transfer In
+        if transaction.source_type in (TransactionSource.TRANSFER_SOURCE):
+            data = account_data[account.id]
+            data["transfer_in"] += abs(transaction.amount)
+
+        # Transfer Out
+        if transaction.source_type in (TransactionSource.TRANSFER_DESTINATION):
+            data = account_data[account.id]
+            data["transfer_out"] += transaction.amount
+
+    return [
+        PerAccountCollections(
+            account_name=account.name,
+            beginning_balance=account_data[account.id]["beginning_balance"],
+            collections=account_data[account.id]["collections"],
+            deductions=account_data[account.id]["deductions"],
+            transfer_in=account_data[account.id]["transfer_in"],
+            transfer_out=account_data[account.id]["transfer_out"],
+            ending_balance=account_data[account.id]["ending_balance"]
+            + account_data[account.id]["collections"]
+            + account_data[account.id]["transfer_in"]
+            - account_data[account.id]["deductions"]
+            - account_data[account.id]["transfer_out"]
+        )
+        for account in accounts
+    ]
 
 
 # TODO: Fully AI generated
@@ -256,7 +347,7 @@ def get_customer_performances(
 # TODO: Fully AI generated
 def get_monthly_performance_list(
     db: Session, year: int
-) -> list[MonthlyPerformanceBase]:
+) -> list[MonthlyPerformanceList]:
     collected = func.coalesce(
         func.sum(
             case(
@@ -400,7 +491,7 @@ def get_monthly_performance_list(
         expenses_amount = transaction.expenses if transaction else Decimal("0.00")
 
         performance.append(
-            MonthlyPerformanceBase(
+            MonthlyPerformanceList(
                 month=month,
                 collected=collected_amount,
                 expenses=expenses_amount,
@@ -412,96 +503,36 @@ def get_monthly_performance_list(
 
     return performance
 
-
-def _get_account_snapshots(
-    db: Session, month_start: datetime, next_month: datetime
-) -> list[PerAccountCollections]:
-    # Get all accounts
-    # Get all transactions of the month
-    # Somehow filter collections and collections
-    # Return all data per account
-    # Also include transfers data
-    accounts = db.exec(select(Account)).all()
-
-    transactions = db.exec(
+def get_daily_performance(
+    db: Session,
+    date: datetime
+) -> DailyPerformance:
+    day_start = datetime.combine(date.date(), time.min)
+    next_day = day_start + timedelta(days=1)
+    collected = 
+    collected_list = db.exec(
         select(AccountTransaction).where(
-            AccountTransaction.date >= month_start, AccountTransaction.date < next_month
+            AccountTransaction.date >= day_start,
+            AccountTransaction.date < next_day,
+            (
+                AccountTransaction.source_type.in_([
+                    TransactionSource.PAYMENT,
+                    TransactionSource.BANK_INTEREST,
+                    TransactionSource.MISC_SALE,
+                ])
+                |
+                (
+                    (AccountTransaction.source_type == TransactionSource.REVERSAL)
+                    & (AccountTransaction.amount < 0)
+                )
+            )
         )
     ).all()
-
-    account_data = defaultdict(
-        lambda: {
-            "beginning_balance": Decimal("0.00"),
-            "collections": Decimal("0.00"),
-            "deductions": Decimal("0.00"),
-            "transfer_in": Decimal("0.00"),
-            "transfer_out": Decimal("0.00"),
-            "ending_balance": Decimal("0.00"),
-        }
+    return DailyPerformance(
+        date=date,
+        collected=0,
+        collected_list=collected_list
     )
-
-    # For every account, initialize the dict's ending balance to prepare it for collections and deductions.
-    for account in accounts:
-        account_data[account.id]["beginning_balance"] = (
-            _get_account_beginning_balance(db, account, month_start)
-        )
-        account_data[account.id]["ending_balance"] = account_data[account.id]["beginning_balance"]
-
-    accounts_by_id = {account.id: account for account in accounts}
-    for transaction in transactions:
-        # Get the account id in the transaction and match it with the accounts_by_id
-        account = accounts_by_id.get(transaction.account_id)
-        # Skip conditions
-        if account is None:
-            continue
-
-        if transaction.date < account.beginning_balance_date:
-            continue
-
-        # Collections
-        if transaction.source_type in (
-            TransactionSource.PAYMENT,
-            TransactionSource.BANK_INTEREST,
-            TransactionSource.MISC_SALE,
-        ):
-            data = account_data[account.id]
-            data["collections"] += transaction.amount
-
-        # Deductions
-        if transaction.source_type in (
-            TransactionSource.EXPENSE,
-            TransactionSource.REFUND,
-        ):
-            data = account_data[account.id]
-            data["deductions"] += abs(transaction.amount)
-
-        # Transfer In
-        if transaction.source_type in (TransactionSource.TRANSFER_SOURCE):
-            data = account_data[account.id]
-            data["transfer_in"] += abs(transaction.amount)
-
-        # Transfer Out
-        if transaction.source_type in (TransactionSource.TRANSFER_DESTINATION):
-            data = account_data[account.id]
-            data["transfer_out"] += transaction.amount
-
-    return [
-        PerAccountCollections(
-            account_name=account.name,
-            beginning_balance=account_data[account.id]["beginning_balance"],
-            collections=account_data[account.id]["collections"],
-            deductions=account_data[account.id]["deductions"],
-            transfer_in=account_data[account.id]["transfer_in"],
-            transfer_out=account_data[account.id]["transfer_out"],
-            ending_balance=account_data[account.id]["ending_balance"]
-            + account_data[account.id]["collections"]
-            + account_data[account.id]["transfer_in"]
-            - account_data[account.id]["deductions"]
-            - account_data[account.id]["transfer_out"]
-        )
-        for account in accounts
-    ]
-
 
 # TODO: Mostly AI generated
 def get_monthly_performance(

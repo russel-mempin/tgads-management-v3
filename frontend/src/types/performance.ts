@@ -38,8 +38,7 @@ export interface PerAccountCollections {
     ending_balance: string
 }
 
-export interface MonthlyPerformanceBase {
-    month: number
+export interface PerformanceBase {
     collected: string
     expenses: string
     net: string
@@ -47,11 +46,24 @@ export interface MonthlyPerformanceBase {
     receivables: string
 }
 
-export interface MonthlyPerformance extends MonthlyPerformanceBase {
+interface MonthlyPerformanceList extends PerformanceBase {
+    month: number
+}
+
+export interface MonthlyPerformance extends MonthlyPerformanceList {
     snapshots_of_accounts: PerAccountCollections[]
     collected_list: Transaction[]
     customer_performances: CustomerPerformance[]
     service_performances: ServicePerformance[]
+    job_order_sales: JobOrderSales[]
+    miscellaneous_sales: MiscSale[]
+    expenses_list: Expense[]
+}
+
+export interface DailyPerformance extends PerformanceBase {
+    date: string
+    snapshots_of_accounts: PerAccountCollections[]
+    collected_list: Transaction[]
     job_order_sales: JobOrderSales[]
     miscellaneous_sales: MiscSale[]
     expenses_list: Expense[]
