@@ -54,8 +54,6 @@ class TransactionSource(str, Enum):
     MISC_SALE = "misc_sale" # Income
     TRANSFER_SOURCE = "transfer_source" # Transfer
     TRANSFER_DESTINATION = "transfer_destination" # Transfer
-    ARCHIVE = "archive" 
-    UNARCHIVE = "unarchive"
     REVERSAL = "reversal" # For reversing a transaction, can be used for both income and expense
     REFUND = "refund" # Expense
     

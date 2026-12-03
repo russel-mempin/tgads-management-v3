@@ -2,7 +2,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal
 
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session, select
 
@@ -26,6 +26,17 @@ from app.schemas.performance import (
     PerAccountCollections,
     ServicePerformance,
 )
+
+COLLECTION_SOURCES = [
+    TransactionSource.PAYMENT,
+    TransactionSource.BANK_INTEREST,
+    TransactionSource.MISC_SALE,
+]
+
+EXPENSE_SOURCES = [
+    TransactionSource.EXPENSE,
+    TransactionSource.REFUND,
+]
 
 
 # Uses SUM to get the beginning balance of the selected account by the transaction date
@@ -74,10 +85,12 @@ def _get_account_snapshots(
 
     # For every account, initialize the dict's ending balance to prepare it for collections and deductions.
     for account in accounts:
-        account_data[account.id]["beginning_balance"] = (
-            _get_account_beginning_balance(db, account, month_start)
+        account_data[account.id]["beginning_balance"] = _get_account_beginning_balance(
+            db, account, month_start
         )
-        account_data[account.id]["ending_balance"] = account_data[account.id]["beginning_balance"]
+        account_data[account.id]["ending_balance"] = account_data[account.id][
+            "beginning_balance"
+        ]
 
     accounts_by_id = {account.id: account for account in accounts}
     for transaction in transactions:
@@ -129,7 +142,7 @@ def _get_account_snapshots(
             + account_data[account.id]["collections"]
             + account_data[account.id]["transfer_in"]
             - account_data[account.id]["deductions"]
-            - account_data[account.id]["transfer_out"]
+            - account_data[account.id]["transfer_out"],
         )
         for account in accounts
     ]
@@ -503,36 +516,48 @@ def get_monthly_performance_list(
 
     return performance
 
-def get_daily_performance(
-    db: Session,
-    date: datetime
-) -> DailyPerformance:
+
+def get_daily_performance(db: Session, date: datetime) -> DailyPerformance:
     day_start = datetime.combine(date.date(), time.min)
     next_day = day_start + timedelta(days=1)
-    collected = 
+    txn = AccountTransaction
+    src = TransactionSource
+
+    is_money_in = txn.source_type.in_([
+        src.PAYMENT,
+        src.BANK_INTEREST,
+        src.MISC_SALE,
+    ])
+    is_negative_reversal = and_(
+        txn.source_type == src.REVERSAL,
+        txn.amount < 0,
+    )
+
+    collected = func.coalesce(
+        func.sum(txn.amount).filter(or_(is_money_in, is_negative_reversal)),
+        0,
+    )
     collected_list = db.exec(
         select(AccountTransaction).where(
             AccountTransaction.date >= day_start,
             AccountTransaction.date < next_day,
             (
-                AccountTransaction.source_type.in_([
-                    TransactionSource.PAYMENT,
-                    TransactionSource.BANK_INTEREST,
-                    TransactionSource.MISC_SALE,
-                ])
-                |
-                (
+                AccountTransaction.source_type.in_(
+                    [
+                        TransactionSource.PAYMENT,
+                        TransactionSource.BANK_INTEREST,
+                        TransactionSource.MISC_SALE,
+                    ]
+                )
+                | (
                     (AccountTransaction.source_type == TransactionSource.REVERSAL)
                     & (AccountTransaction.amount < 0)
                 )
-            )
+            ),
         )
     ).all()
-    return DailyPerformance(
-        date=date,
-        collected=0,
-        collected_list=collected_list
-    )
+    return DailyPerformance(date=date, collected=collected, collected_list=collected_list)
+
 
 # TODO: Mostly AI generated
 def get_monthly_performance(

@@ -680,13 +680,18 @@ class MiscSaleBase(SQLModel):
     reference_number: str | None = Field(default=None, nullable=True)
     amount: Decimal = Field(sa_column=Column(Numeric(12, 2), nullable=False))
     receipt_issued: Receipts | None = Field(default=Receipts.BILLING_STATEMENT)
-    is_archived: bool = Field(default=False)
 
 
 class MiscSale(MiscSaleBase, table=True):
     __tablename__ = "misc_sales"  # type: ignore
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     account_id: uuid.UUID = Field(foreign_key="accounts.id", nullable=False, index=True)
+
+    is_voided: bool = Field(default=False)
+    voided_at: datetime | None = Field(default=None)
+    voided_by_id: uuid.UUID | None = Field(default=None, sa_column=Column( ForeignKey("users.id", ondelete="SET NULL"), nullable=True,),)
+    void_reason: str | None = Field(default=None)
+
     account_name_snapshot: str
 
     account: Account = Relationship(back_populates="misc_sales")
@@ -725,6 +730,12 @@ class MiscSale(MiscSaleBase, table=True):
         if not self.updated_by:
             return None
         return f"{self.updated_by.first_name} {self.updated_by.last_name}"
+
+    @property
+    def voided_by_name(self) -> str | None:
+        if self.voided_by is None:
+            return None
+        return f"{self.voided_by.first_name} {self.voided_by.last_name}"
 
 
 # ====================== GOTO ACCOUNTS =========================
