@@ -76,5 +76,11 @@ export const EXPENSE_CATEGORIES = [
   { label: 'Equipment', value: 'Equipment' },
 ] as const
 
-  export type ExpenseCategory =
+export type ExpenseCategory =
   Exclude<typeof EXPENSE_CATEGORIES[number]['value'], 'all'>
+
+export const MONTHS = [
+  'January', 'February', 'March', 'April',
+  'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December',
+] as const
