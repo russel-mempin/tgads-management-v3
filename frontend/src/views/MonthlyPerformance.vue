@@ -1,17 +1,13 @@
 <script setup lang="ts">
-// TODO: Monthly sales and expenses
-// TODO: Change to perfomance report
-// TODO: Yearly performance per month income expense side by side
-// TODO: When clicked, show details
 // Top customers, top products
 import { ref, watch } from 'vue';
 import MonthlyPerformanceListTable from '@/components/MonthlyPerformanceListTable.vue';
 import { getMonthlyPerformanceList } from '@/api/performances'
-import type { MonthlyPerformanceBase } from '@/types/performance';
+import type { MonthlyPerformanceList } from '@/types/performance';
 
 const loading = ref(false)
 
-const data = ref<MonthlyPerformanceBase[]>([])
+const data = ref<MonthlyPerformanceList[]>([])
 const yearToSearch = ref(2026)
 
 // UI Variables

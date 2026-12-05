@@ -62,11 +62,17 @@ def _in_range(column, start, end):
 # ====================== TRANSACTION CONDITIONS =========================
 counts_as_collected = or_(
     AccountTransaction.source_type.in_(COLLECTION_SOURCES),
-    and_(AccountTransaction.source_type == TransactionSource.REVERSAL, AccountTransaction.amount < 0),
+    and_(
+        AccountTransaction.source_type == TransactionSource.REVERSAL,
+        AccountTransaction.amount < 0,
+    ),
 )
 is_expense = AccountTransaction.source_type.in_(EXPENSE_SOURCES)
 # A positive reversal undoes an expense, so it reduces total expenses.
-is_expense_reversal = and_(AccountTransaction.source_type == TransactionSource.REVERSAL, AccountTransaction.amount > 0)
+is_expense_reversal = and_(
+    AccountTransaction.source_type == TransactionSource.REVERSAL,
+    AccountTransaction.amount > 0,
+)
 
 
 # ====================== QUERY FUNCTIONS =========================
@@ -131,7 +137,6 @@ def _get_sales_and_receivables(db: Session, start: date, end: date):
             Payment.job_order_id,
             func.sum(Payment.amount).label("total_paid"),
         )
-        .where(Payment.date_received < end)  # payments up to period end
         .group_by(Payment.job_order_id)
         .subquery()
     )
@@ -524,6 +529,7 @@ def _build_period_data(db: Session, start: date, end: date) -> dict:
         "miscellaneous_sales_list": misc_sales_list,
         "expenses_list": expenses_list,
     }
+
 
 def get_monthly_performance(
     db: Session,

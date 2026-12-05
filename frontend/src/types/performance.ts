@@ -46,7 +46,7 @@ export interface PerformanceBase {
     receivables: string
 }
 
-interface MonthlyPerformanceList extends PerformanceBase {
+export interface MonthlyPerformanceList extends PerformanceBase {
     month: number
 }
 

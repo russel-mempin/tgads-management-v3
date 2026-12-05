@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import type { TableColumn } from '@nuxt/ui';
-import { CalendarDate, parseDate } from '@internationalized/date'
+import { CalendarDate } from '@internationalized/date'
 
 // Component imports
 import { formatCurrency } from '@/utils/formatters'
 import { getDailyPerformance } from '@/api/performances'
-import type { DailyPerformance, PerAccountCollections } from '@/types/performance'
+import type { DailyPerformance } from '@/types/performance'
 import { MONTHS } from '@/utils/constants'
 import CollectionList from '@/components/reporting/CollectionsList.vue'
 import ExpensesSection from '@/components/reporting/ExpensesSection.vue'
 import JobOrderSalesList from '@/components/reporting/JobOrderSalesList.vue'
+import AccountSnapshotsCards from '@/components/reporting/AccountSnapshotsCards.vue';
 
 // Data Variables
 const isLoading = ref(false)
@@ -51,10 +51,6 @@ watch(date, () => {
     fetchDailyPerformance()
 }, { immediate: true })
 
-const daysInMonth = computed(() =>
-    new Date(selectedYear.value, selectedMonth.value + 1, 0).getDate()
-)
-
 const updateDate = (part: 'month' | 'day' | 'year', value: number) => {
     const newDate = new Date(date.value)
 
@@ -64,44 +60,6 @@ const updateDate = (part: 'month' | 'day' | 'year', value: number) => {
 
     date.value = newDate
 }
-
-// Accounts Table
-const accountsColumns: TableColumn<PerAccountCollections>[] = [
-    {
-        accessorKey: 'account_name',
-        header: 'Account Name',
-    },
-    {
-        accessorKey: 'beginning_balance',
-        header: 'Beginning Balance',
-        cell: ({ row }) => formatCurrency(Number(row.original.beginning_balance) || 0),
-    },
-    {
-        accessorKey: 'collections',
-        header: 'Collections',
-        cell: ({ row }) => formatCurrency(Number(row.original.collections) || 0),
-    },
-    {
-        accessorKey: 'deductions',
-        header: 'Deductions',
-        cell: ({ row }) => formatCurrency(Number(row.original.deductions) || 0),
-    },
-    {
-        accessorKey: 'transfer_in',
-        header: 'Transfer In',
-        cell: ({ row }) => formatCurrency(Number(row.original.transfer_in) || 0),
-    },
-    {
-        accessorKey: 'transfer_out',
-        header: 'Transfer Out',
-        cell: ({ row }) => formatCurrency(Number(row.original.transfer_out) || 0),
-    },
-    {
-        accessorKey: 'ending_balance',
-        header: 'Ending Balance',
-        cell: ({ row }) => formatCurrency(Number(row.original.ending_balance) || 0),
-    },
-]
 </script>
 
 <template>
@@ -147,7 +105,7 @@ const accountsColumns: TableColumn<PerAccountCollections>[] = [
                         <p class="text-sm font-semibold text-muted uppercase">Collected</p>
                     </span>
                     <p class="text-3xl font-semibold">{{ formatCurrency(Number(dailyPerformance?.collected) || 0)
-                        }}</p>
+                    }}</p>
                 </div>
                 <div class="px-6 py-3">
                     <span class="flex items-center gap-4">
@@ -162,7 +120,7 @@ const accountsColumns: TableColumn<PerAccountCollections>[] = [
                         <p class="text-sm font-semibold text-muted uppercase">Net</p>
                     </span>
                     <p class="text-3xl font-semibold">{{ formatCurrency(Number(dailyPerformance?.net) || 0)
-                        }}</p>
+                    }}</p>
                 </div>
                 <div class="px-6 py-3">
                     <span class="flex items-center gap-4">
@@ -170,7 +128,7 @@ const accountsColumns: TableColumn<PerAccountCollections>[] = [
                         <p class="text-sm font-semibold text-muted uppercase">Job Orders</p>
                     </span>
                     <p class="text-3xl font-semibold">{{ formatCurrency(Number(dailyPerformance?.sales) || 0)
-                        }}</p>
+                    }}</p>
                 </div>
                 <div class="px-6 py-3">
                     <span class="flex items-center gap-4">
@@ -183,11 +141,7 @@ const accountsColumns: TableColumn<PerAccountCollections>[] = [
             </section>
         </section>
         <div class="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-6">
-            <!-- Account Snapshots -->
-            <section class="shrink-0 bg-default rounded-md border border-default">
-                <p class="p-4 font-semibold uppercase text-muted border-b border-default">Accounts</p>
-                <UTable :data="dailyPerformance?.snapshots_of_accounts ?? []" :columns="accountsColumns" />
-            </section>
+            <AccountSnapshotsCards :data="dailyPerformance?.snapshots_of_accounts ?? []" />
             <CollectionList :data="dailyPerformance?.collected_list ?? []" />
             <ExpensesSection :data="dailyPerformance?.expenses_list ?? []" />
             <JobOrderSalesList :data="dailyPerformance?.job_order_sales ?? []" />
