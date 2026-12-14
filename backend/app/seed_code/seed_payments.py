@@ -24,9 +24,7 @@ PAYMENTS_CSV_PATH = os.path.join(BASE_DIR, "seed_data", "payments.csv")
 
 
 def get_account(session: Session, method: str) -> Account | None:
-    return session.exec(
-        select(Account).where(Account.name == method.strip())
-    ).first()
+    return session.exec(select(Account).where(Account.name == method.strip())).first()
 
 
 def get_user_from_signatory(session: Session, full_name: str) -> User | None:
@@ -58,15 +56,19 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                     print(f"Account not found: {method}")
                     continue
                 if is_cancelled:
-                    continue                
+                    continue
 
                 signatory_name = (row.get("signatory") or "").strip()
-                signatory = get_user_from_signatory(session, signatory_name) if signatory_name else None
+                signatory = (
+                    get_user_from_signatory(session, signatory_name)
+                    if signatory_name
+                    else None
+                )
 
                 date_received = parse_date(row["date_issued"])
                 reference_number = row.get("reference_number", "").strip()
                 description = row.get("description", "").strip()
-                amount = parse_currency(row.get("total_amount", ""))
+                amount = parse_currency(row.get("amount", ""))
                 jo_number_raw = row.get("jo_number", "").strip()
                 is_misc_sale = (row.get("is_misc_sale") or "").strip().upper() == "TRUE"
                 receipt_issued = Receipts(row["receipt_issued"])
@@ -78,11 +80,13 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                         description=description,
                         reference_number=reference_number,
                         amount=amount,
-                        receipt_issued=Receipts(row["receipt_issued"]) if receipt_issued else None,
+                        receipt_issued=Receipts(row["receipt_issued"])
+                        if receipt_issued
+                        else None,
                         account_id=account.id,
                         account_name_snapshot=account.name,
                         signatory_id=signatory.id if signatory else None,
-                        created_by_id=sysadmin.id
+                        created_by_id=sysadmin.id,
                     )
                     session.add(misc_sale)
                     session.flush()
@@ -94,7 +98,7 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                             source_type=TransactionSource.MISC_SALE,
                             source_id=misc_sale.id,
                             date=date_received,
-                            description=f"{row["name"]}: {description}",
+                            description=f"{row['name']}: {description}",
                         )
                     )
                     continue
@@ -109,16 +113,20 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                         select(Payment).where(
                             Payment.job_order_id == job_order.id,
                             Payment.reference_number == reference_number,
+                            Payment.account_id == account.id,
                         )
                     ).first()
                     if existing:
+                        print(
+                            f"Payment with reference number {reference_number} already exists for Job Order {job_order.jo_number}. Skipping."
+                        )
                         continue
 
                     payment = Payment(
                         date_received=date_received,
                         reference_number=reference_number,
                         amount=Decimal(amount),
-                        receipt_issued = Receipts(row["receipt_issued"]),
+                        receipt_issued=Receipts(row["receipt_issued"]),
                         signatory_id=signatory.id if signatory else None,
                         account_id=account.id,
                         job_order_id=job_order.id,
@@ -136,7 +144,7 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                             source_type=TransactionSource.PAYMENT,
                             source_id=payment.id,
                             date=date_received,
-                            description=f"Payment for Job Order {job_order.jo_number}. Remaining balance: {job_order.balance}"
+                            description=f"Payment for Job Order {job_order.jo_number}. Remaining balance: {job_order.balance}",
                         )
                     )
                 else:
