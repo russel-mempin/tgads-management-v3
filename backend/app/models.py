@@ -489,6 +489,7 @@ class Payment(PaymentBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     account_name_snapshot: str
     is_cancelled: bool = Field(default=False)
+    is_deposited: bool | None = Field(default=None, nullable=True)
 
     job_order_id: uuid.UUID = Field(
         sa_column=Column(
@@ -691,6 +692,7 @@ class MiscSale(MiscSaleBase, table=True):
     voided_at: datetime | None = Field(default=None)
     voided_by_id: uuid.UUID | None = Field(default=None, sa_column=Column( ForeignKey("users.id", ondelete="SET NULL"), nullable=True,),)
     void_reason: str | None = Field(default=None)
+    is_deposited: bool | None = Field(default=None, nullable=True)
 
     account_name_snapshot: str
 

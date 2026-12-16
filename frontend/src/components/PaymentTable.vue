@@ -20,6 +20,7 @@ const columns: TableColumn<Payment>[] = [
 		cell: ({ row }) => `${formatDate(row.original.date_received)}`
 	},
 	{ accessorKey: 'reference_number', header: 'Reference No.' },
+	{ accessorKey: 'receipt_issued', header: 'Receipt Issued' },
 	{
 		accessorKey: 'amount',
 		header: 'Amount',

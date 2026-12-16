@@ -71,6 +71,8 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                 amount = parse_currency(row.get("amount", ""))
                 jo_number_raw = row.get("jo_number", "").strip()
                 is_misc_sale = (row.get("is_misc_sale") or "").strip().upper() == "TRUE"
+                raw_deposited = (row.get("is_deposited") or "").strip().upper()
+                is_deposited = None if not raw_deposited else raw_deposited == "TRUE"
                 receipt_issued = Receipts(row["receipt_issued"])
 
                 job_order = None
@@ -87,20 +89,24 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                         account_name_snapshot=account.name,
                         signatory_id=signatory.id if signatory else None,
                         created_by_id=sysadmin.id,
+                        is_deposited=is_deposited
                     )
                     session.add(misc_sale)
                     session.flush()
 
-                    session.add(
-                        AccountTransaction(
-                            account_id=account.id,
-                            amount=Decimal(amount),
-                            source_type=TransactionSource.MISC_SALE,
-                            source_id=misc_sale.id,
-                            date=date_received,
-                            description=f"{row['name']}: {description}",
+                    if method in ["Cash", "GCash"] or (
+                        method in ["RCBC Old", "RCBC New"] and is_deposited is True
+                    ):
+                        session.add(
+                            AccountTransaction(
+                                account_id=account.id,
+                                amount=Decimal(amount),
+                                source_type=TransactionSource.MISC_SALE,
+                                source_id=misc_sale.id,
+                                date=date_received,
+                                description=f"{row['name']}: {description}",
+                            )
                         )
-                    )
                     continue
 
                 if jo_number_raw:
@@ -122,21 +128,29 @@ def seed_payments_from_csv(file_path: str = PAYMENTS_CSV_PATH):
                         )
                         continue
 
-                    payment = Payment(
-                        date_received=date_received,
-                        reference_number=reference_number,
-                        amount=Decimal(amount),
-                        receipt_issued=Receipts(row["receipt_issued"]),
-                        signatory_id=signatory.id if signatory else None,
-                        account_id=account.id,
-                        job_order_id=job_order.id,
-                        job_order=job_order,
-                        account_name_snapshot=account.name,
-                        is_cancelled=is_cancelled,
-                    )
-                    session.add(payment)
-                    session.flush()
-                    job_order.sync_computed_fields()
+                payment = Payment(
+                    date_received=date_received,
+                    reference_number=reference_number,
+                    amount=Decimal(amount),
+                    receipt_issued=Receipts(row["receipt_issued"]),
+                    signatory_id=signatory.id if signatory else None,
+                    account_id=account.id,
+                    job_order_id=job_order.id,
+                    job_order=job_order,
+                    account_name_snapshot=account.name,
+                    is_cancelled=is_cancelled,
+                    is_deposited=is_deposited,
+                )
+
+                session.add(payment)
+                session.flush()
+
+                job_order.sync_computed_fields()
+                session.add(payment)
+
+                if method in ["Cash", "GCash"] or (
+                    method in ["RCBC Old", "RCBC New"] and is_deposited is True
+                ):
                     session.add(
                         AccountTransaction(
                             account_id=account.id,
