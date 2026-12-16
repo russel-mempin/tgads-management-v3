@@ -57,7 +57,7 @@ const {
 const { buildJobItem, resolveServiceId, resolveOptionId } = useJobItemBuilder(serviceList, extraList, getUnitPrice)
 
 onMounted(() => {
-    referenceStore.initialize()
+	referenceStore.initialize()
 })
 
 // UI Functions
@@ -165,6 +165,8 @@ const saveClaim = async (item: ClaimingHistory) => {
 }
 
 const saveToDb = async () => {
+	console.log('Search name:', customerNameToSearch.value)
+	console.log('Customer info:', customerInfo.value)
 	const payload = {
 		jo_number: joNumber.value,
 		date_received: inputToUtc(dateReceived.value),
@@ -257,9 +259,8 @@ const saveToDb = async () => {
 			<template #header-actions>
 				<UTooltip :text="!joNumber ? 'A valid job order number is required' : 'Add an item'">
 					<span>
-						<UButton @click="openAddItemForm"
-							:disabled="!joNumber || joNumber <= 0"
-							icon="i-lucide-plus" label="Add Item" variant="outline" />
+						<UButton @click="openAddItemForm" :disabled="!joNumber || joNumber <= 0" icon="i-lucide-plus"
+							label="Add Item" variant="outline" />
 					</span>
 				</UTooltip>
 			</template>
@@ -282,8 +283,7 @@ const saveToDb = async () => {
 			<template #header-actions>
 				<UTooltip :text="!claimableItemIds.length ? 'No claimable items.' : 'Add a claim'">
 					<span>
-						<UButton @click="openAddClaimForm"
-							:disabled="claimableItemIds.length === 0"
+						<UButton @click="openAddClaimForm" :disabled="claimableItemIds.length === 0"
 							icon="i-lucide-plus" label="Add Claim" variant="outline" />
 					</span>
 				</UTooltip>
